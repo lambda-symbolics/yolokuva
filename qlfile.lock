@@ -6,3 +6,7 @@
  (:class qlot/source/ql:source-ql
   :initargs (:%version "2022-02-20")
   :version "ql-2022-02-20"))
+("cl-jpeg" .
+ (:class qlot/source/git:source-git
+  :initargs (:remote-url "https://github.com/lambda-symbolics/cl-jpeg.git" :ref "37deb8024011ca648ca926a5a4dda60ed6bb5df8")
+  :version "git-37deb8024011ca648ca926a5a4dda60ed6bb5df8"))

@@ -28,7 +28,8 @@
   :serial      t
   :components  ((:module     "tests"
                  :serial     t
-                 :components ((:file "tests"))))
+                 :components ((:static-file "progressive.jpg")
+                              (:file "tests"))))
   :perform     (asdf:test-op (operation component)
                  (declare (ignore operation component))
                  (uiop:symbol-call '#:yolokuva/tests '#:run-tests)))

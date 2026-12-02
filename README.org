@@ -13,6 +13,7 @@ them as data URLs.
   data URLs.
 - =yolokuva/opticl= adds =image-write-prepared=, which decodes and resizes
   through opticl.
+  To prepare progressive JPEGs, install the pinned =lambda-symbolics/cl-jpeg= fork.
 
 * Recognition and inspection
 

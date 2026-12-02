@@ -1,1 +1,2 @@
 ql opticl 2022-02-20
+git cl-jpeg https://github.com/lambda-symbolics/cl-jpeg.git :ref 37deb8024011ca648ca926a5a4dda60ed6bb5df8

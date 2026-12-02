@@ -28,7 +28,7 @@
                                                   (maximum-patches *image-maximum-patches*))
   "Return the largest width and height within the size limits that keep WIDTH:HEIGHT.
 
-Images larger than the limit are first scaled to the longest side, then, if 
+Images larger than the limit are first scaled to the longest side, then, if
 they still cover too many patches, by the square root of the patch excess,
 rounded down to whole patches."
   (flet ((fits-p (width height)

@@ -131,28 +131,40 @@
          "data URLs are compact base strings"))
 
 (defun test-preparation ()
-  "Test copying fitting images and resizing others through opticl."
+  "Test that fitting images are copied and that progressive JPEGs can be resized."
   (let ((root (uiop:ensure-directory-pathname
                (merge-pathnames (format nil "yolokuva-prepare-~D/" (random most-positive-fixnum))
                                 (uiop:temporary-directory)))))
     (unwind-protect
-         (let ((tiny   (write-octets (merge-pathnames "tiny.png" root) *tiny-png*))
-               (large  (merge-pathnames "large.png" root))
-               (broken (write-octets (merge-pathnames "broken.png" root)
-                                     (subseq *tiny-png* 0 40))))
+         (let ((tiny        (write-octets (merge-pathnames "tiny.png" root) *tiny-png*))
+               (progressive (asdf:system-relative-pathname "yolokuva/tests" "tests/progressive.jpg"))
+               (small       (merge-pathnames "small.png" root))
+               (broken      (write-octets (merge-pathnames "broken.png" root)
+                                          (subseq *tiny-png* 0 40))))
            (image-write-prepared tiny (merge-pathnames "copy.png" root)
                                  :source-format :png :output-format :png :width 1 :height 1)
            (check (equalp (image-read-octets (merge-pathnames "copy.png" root)) *tiny-png*)
                   "a fitting PNG is copied unchanged")
-           (opticl:write-png-file large (opticl:make-8-bit-rgb-image 32 64))
-           (multiple-value-bind (format width height)
-               (image-preparation :png 64 32 :maximum-dimension 16)
-             (image-write-prepared large (merge-pathnames "small.png" root)
-                                   :source-format :png :output-format format
-                                   :width width :height height))
-           (check (equal (multiple-value-list (image-inspect (merge-pathnames "small.png" root)))
-                         '(:png 16 8))
-                  "an oversized image is resized to its target dimensions")
+           (multiple-value-bind (source-format source-width source-height) (image-inspect progressive)
+             (multiple-value-bind (format width height)
+                 (image-preparation source-format source-width source-height :maximum-dimension 16)
+               (image-write-prepared progressive small
+                                     :source-format source-format :output-format format
+                                     :width width :height height)))
+           (let ((pixels (opticl:read-png-file small)))
+             (check (and (equal (array-dimensions pixels) '(8 16 3))
+                         (> (aref pixels 4 0 0) 180 (aref pixels 4 0 1))
+                         (> (aref pixels 4 15 1) 160 (aref pixels 4 15 0)))
+                    "a progressive JPEG is resized to a PNG that preserves the colors"))
+           (let* ((octets    (image-read-octets progressive))
+                  (truncated (write-octets (merge-pathnames "truncated.jpg" root)
+                                           (subseq octets 0 (- (length octets) 16)))))
+             (check (eq (fail-stage (lambda ()
+                                      (image-write-prepared truncated (merge-pathnames "copy.jpg" root)
+                                                            :source-format :jpeg :output-format :jpeg
+                                                            :width 32 :height 16)))
+                        :decoding)
+                    "a truncated progressive JPEG fails before it can be copied"))
            (check (eq (fail-stage (lambda ()
                                     (image-write-prepared broken (merge-pathnames "x.png" root)
                                                           :source-format :png :output-format :png
