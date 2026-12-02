@@ -24,6 +24,12 @@ them as data URLs.
 header can follow any amount of metadata. =image-read-octets= reads a whole
 file; both accept =:maximum-octets= to refuse oversized files before reading.
 
+Use =image-mime-type= to get the media type for an image format. Use
+=image-format-extension= to get the canonical filename extension for that format.
+For the reverse lookup, pass the media type to =image-format-for-mime-type=.
+Letter case does not affect the lookup. The result is =NIL= if the media type
+is unsupported.
+
 * Size limits
 
 Providers bound a prompt image by its longest side and by how many square

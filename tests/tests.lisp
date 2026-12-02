@@ -179,10 +179,25 @@
                   "an output format other than PNG fails at the resizing stage"))
       (uiop:delete-directory-tree root :validate t :if-does-not-exist :ignore))))
 
+(defun test-format-metadata ()
+  "Test that image formats map to canonical media types and filename extensions."
+  (dolist (entry '((:png "image/png" "png") (:jpeg "image/jpeg" "jpg")
+                   (:gif "image/gif" "gif") (:webp "image/webp" "webp")))
+    (destructuring-bind (format mime extension) entry
+      (check (string= (yolokuva:image-mime-type format) mime)
+             "image formats map to canonical media types")
+      (check (string= (yolokuva:image-format-extension format) extension)
+             "image formats map to canonical filename extensions")
+      (check (eq (yolokuva:image-format-for-mime-type (string-upcase mime)) format)
+             "letter case does not affect media type lookup")))
+  (check (null (yolokuva:image-format-for-mime-type "image/unknown"))
+         "media type lookup returns NIL for unsupported media types"))
+
 (defun run-tests ()
   "Run every yolokuva test and return true."
   (setf *checks* 0)
   (test-recognition)
+  (test-format-metadata)
   (test-inspection)
   (test-limits)
   (test-data-urls)
