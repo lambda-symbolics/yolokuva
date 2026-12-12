@@ -37,7 +37,9 @@ rounded down to whole patches."
                                                 :maximum-patches   maximum-patches)))
     (if (fits-p width height)
         (values width height)
-        (let* ((side-scale    (min 1.0d0 (/ maximum-dimension (coerce (max width height) 'double-float))))
+        ;; Even a one-pixel strip needs at least one row or column of patches.
+        (let* ((side-limit    (min maximum-dimension (* patch-size maximum-patches)))
+               (side-scale    (min 1 (/ side-limit (max width height))))
                (scaled-width  (max 1 (round (* width side-scale))))
                (scaled-height (max 1 (round (* height side-scale)))))
           (if (fits-p scaled-width scaled-height)

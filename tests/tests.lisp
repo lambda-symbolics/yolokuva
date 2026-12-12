@@ -110,6 +110,13 @@
   (check (equal (multiple-value-list (image-target-dimensions 100 50 :maximum-dimension 20))
                 '(20 10))
          "limits are keyword arguments")
+  (loop for (width height target-width target-height) in '((1024 8 512 4)
+                                                          (8 1024 4 512)
+                                                          (2048 1 512 1))
+        do (check (equal (multiple-value-list
+                          (image-preparation :jpeg width height :maximum-patches 16))
+                         (list :png target-width target-height))
+                  "a narrow image uses a full row or column of patches"))
   (check (equal (list (multiple-value-list (image-preparation :png 800 600))
                       (multiple-value-list (image-preparation :jpeg 4096 1024))
                       (multiple-value-list (image-preparation :gif 10 10))
