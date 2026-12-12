@@ -67,9 +67,10 @@
                         (let ((segment-length (image--big-endian octets position 2)))
                           (when (or (< segment-length 2) (> (+ position segment-length) length))
                             (return))
-                          (when (and (member marker '(#xc0 #xc1 #xc2 #xc3 #xc5 #xc6 #xc7
-                                                      #xc9 #xca #xcb #xcd #xce #xcf))
-                                     (<= (+ position 6) length))
+                          (when (member marker '(#xc0 #xc1 #xc2 #xc3 #xc5 #xc6 #xc7
+                                                 #xc9 #xca #xcb #xcd #xce #xcf))
+                            (when (< segment-length 7)
+                              (return))
                             (return-from image--jpeg-dimensions
                               (values (image--big-endian octets (+ position 5) 2)
                                       (image--big-endian octets (+ position 3) 2))))
