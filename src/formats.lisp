@@ -44,38 +44,57 @@
     (t
      nil)))
 
-(defun image--jpeg-dimensions (octets)
-  "Return the width and height in a JPEG's first frame header, or 0 and 0."
+(defun image--jpeg-dimensions (octets &optional stream)
+  "Read the first JPEG frame dimensions from OCTETS and optional continuation STREAM.
+Return 0 and 0 if no complete frame header is available."
   (let ((position 2)
-        (length   (length octets)))
-    (loop while (< (+ position 3) length)
-          do (if (/= (aref octets position) #xff)
-                 (incf position)
-                 (progn
-                   (loop while (and (< position length) (= (aref octets position) #xff))
-                         do (incf position))
-                   (when (>= position length)
-                     (return))
-                   (let ((marker (aref octets position)))
-                     (incf position)
-                     (cond
-                       ((or (member marker '(#xd8 #xd9 #x01)) (<= #xd0 marker #xd7))
-                        nil)
-                       ((>= (+ position 1) length)
-                        (return))
-                       (t
-                        (let ((segment-length (image--big-endian octets position 2)))
-                          (when (or (< segment-length 2) (> (+ position segment-length) length))
-                            (return))
-                          (when (member marker '(#xc0 #xc1 #xc2 #xc3 #xc5 #xc6 #xc7
-                                                 #xc9 #xca #xcb #xcd #xce #xcf))
-                            (when (< segment-length 7)
-                              (return))
-                            (return-from image--jpeg-dimensions
-                              (values (image--big-endian octets (+ position 5) 2)
-                                      (image--big-endian octets (+ position 3) 2))))
-                          (incf position segment-length))))))))
-    (values 0 0)))
+        (buffer   nil))
+    (labels ((missing ()
+               (return-from image--jpeg-dimensions (values 0 0)))
+
+             (next-octet ()
+               (if (< position (length octets))
+                   (prog1 (aref octets position) (incf position))
+                   (or (and stream (read-byte stream nil)) (missing))))
+
+             (next-word ()
+               (+ (ash (next-octet) 8) (next-octet)))
+
+             (skip-octets (count)
+               (let ((available (min count (- (length octets) position))))
+                 (incf position available)
+                 (decf count available))
+               (when (plusp count)
+                 (unless stream
+                   (missing))
+                 (unless buffer
+                   (setf buffer (make-array 4096 :element-type '(unsigned-byte 8))))
+                 (loop for size = (min count (length buffer))
+                       while (plusp size)
+                       do (unless (= (read-sequence buffer stream :end size) size)
+                            (missing))
+                          (decf count size)))))
+      (loop do (loop until (= (next-octet) #xff))
+               (let ((marker (loop for byte = (next-octet) unless (= byte #xff) return byte)))
+                 (cond
+                   ((member marker '(#xd9 #xda))
+                    (missing))
+                   ((or (member marker '(#xd8 #x01)) (<= #xd0 marker #xd7))
+                    nil)
+                   (t
+                    (let ((size (next-word)))
+                      (when (< size 2)
+                        (missing))
+                      (when (member marker '(#xc0 #xc1 #xc2 #xc3 #xc5 #xc6 #xc7
+                                             #xc9 #xca #xcb #xcd #xce #xcf))
+                        (when (< size 7)
+                          (missing))
+                        (next-octet) ; sample precision
+                        (let ((height (next-word))
+                              (width  (next-word)))
+                          (skip-octets (- size 7))
+                          (return (values width height))))
+                      (skip-octets (- size 2))))))))))
 
 (defun image--webp-dimensions (octets)
   "Return a WebP image's width and height from its leading OCTETS, or 0 and 0."
@@ -152,18 +171,6 @@ for each supported image format.")
 (defparameter *image-inspection-prefix-octets* 30
   "The leading octets that identify every format and give every non-JPEG size.")
 
-(defun image--read-rest (stream prefix)
-  "Return PREFIX and every remaining octet of STREAM."
-  (let ((result (make-array (length prefix) :element-type '(unsigned-byte 8)
-                                            :adjustable t :fill-pointer t))
-        (buffer (make-array 65536 :element-type '(unsigned-byte 8))))
-    (replace result prefix)
-    (loop for count = (read-sequence buffer stream)
-          while (plusp count)
-          do (loop for index below count
-                   do (vector-push-extend (aref buffer index) result)))
-    result))
-
 (defun image-inspect-stream (stream &key pathname)
   "Return the format, width, and height of the image an octet STREAM holds.
 
@@ -179,9 +186,10 @@ Failures are labeled by a PATHNAME. Unsupported formats or missing dimensions si
     (unless format
       (image--fail :recognition (format nil "~A is not a PNG, JPEG, GIF, or WebP image." label)
                    :pathname    pathname))
-    (when (eq format :jpeg)
-      (setf octets (image--read-rest stream octets)))
-    (multiple-value-bind (width height) (image-dimensions format octets)
+    (multiple-value-bind (width height)
+        (if (eq format :jpeg)
+            (image--jpeg-dimensions octets stream)
+            (image-dimensions format octets))
       (unless (and (plusp width) (plusp height))
         (image--fail :recognition (format nil "~A has no valid pixel dimensions." label)
                      :pathname    pathname))
